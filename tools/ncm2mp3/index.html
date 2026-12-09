@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NCM 转 MP3 工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; color: #333;
+  }
+  .card {
+    background: #fff; border-radius: 16px; width: 100%; max-width: 560px;
+    padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 6px; color: #1e3c72; }
+  .sub { text-align: center; color: #888; font-size: 13px; margin-bottom: 24px; }
+  .drop {
+    border: 2px dashed #b0c4de; border-radius: 12px; padding: 40px 20px;
+    text-align: center; cursor: pointer; transition: .2s; background: #f7f9fc;
+  }
+  .drop:hover, .drop.drag { border-color: #2a5298; background: #eef3fb; }
+  .drop .icon { font-size: 42px; margin-bottom: 10px; }
+  .drop p { color: #555; font-size: 15px; }
+  .drop small { color: #999; }
+  input[type=file] { display: none; }
+  .opts { margin: 18px 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #555; }
+  .list { margin-top: 20px; }
+  .item {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    padding: 12px 14px; border-radius: 10px; background: #f4f6f9; margin-bottom: 10px;
+    font-size: 14px; gap: 8px;
+  }
+  .item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .b-ok { background: #d4f5e0; color: #1a7f43; }
+  .b-err { background: #fddede; color: #c0392b; }
+  .b-ing { background: #fff3d4; color: #b8860b; }
+  .b-warn { background: #e3ecff; color: #2a5298; }
+  .dl { color: #2a5298; text-decoration: none; font-weight: 600; white-space: nowrap; }
+  .dl:hover { text-decoration: underline; }
+  .why {
+    flex-basis: 100%; font-size: 12px; line-height: 1.55;
+    color: #c0392b; word-break: break-word;
+  }
+  .why.info { color: #7a869a; }
+  .foot { text-align: center; margin-top: 20px; font-size: 12px; color: #aaa; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎵 NCM 转 MP3 工具</h1>
+  <p class="sub">纯本地转换，文件不上传服务器，安全隐私</p>
+
+  <div class="drop" id="drop">
+    <div class="icon">📂</div>
+    <p>点击选择 .ncm 文件，或拖拽到此处</p>
+    <small>支持多选，可一次转换整个歌单</small>
+  </div>
+  <input type="file" id="file" accept=".ncm" multiple>
+
+  <div class="opts">
+    <input type="checkbox" id="embedCover" checked>
+    <label for="embedCover">MP3 嵌入封面图（ID3v2 APIC）</label>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <p class="foot">仅用于备份个人已购音乐，请勿用于侵权传播</p>
+</div>
+
+<script>
+// ============ AES-128 ECB 解密（纯 JS 实现，已通过 FIPS-197 向量验证）============
+const AES = (() => {
+  const SBOX = [
+    0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+    0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+    0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+    0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+    0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+    0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+    0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+    0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+    0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+    0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+    0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+    0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+    0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+    0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+    0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+    0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+  ];
+  const INV_SBOX = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) INV_SBOX[SBOX[i]] = i;
+  const RCON = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+  const xtime = a => ((a << 1) ^ (a & 0x80 ? 0x1B : 0)) & 0xFF;
+  const mul = (a, b) => { let r = 0; while (b) { if (b & 1) r ^= a; a = xtime(a); b >>= 1; } return r; };
+
+  function expandKey(key) {
+    const w = [];
+    for (let i = 0; i < 4; i++) w.push([key[4*i], key[4*i+1], key[4*i+2], key[4*i+3]]);
+    for (let i = 4; i < 44; i++) {
+      let t = w[i-1].slice();
+      if (i % 4 === 0) {
+        t = [t[1], t[2], t[3], t[0]];
+        for (let j = 0; j < 4; j++) t[j] = SBOX[t[j]];
+        t[0] ^= RCON[i/4 - 1];
+      }
+      w.push([w[i-4][0]^t[0], w[i-4][1]^t[1], w[i-4][2]^t[2], w[i-4][3]^t[3]]);
+    }
+    return w;
+  }
+
+  function decryptBlock(input, w) {
+    const s = input.slice();
+    const addRK = r => { for (let c = 0; c < 4; c++) { const k = w[r*4+c]; for (let row = 0; row < 4; row++) s[row+c*4] ^= k[row]; } };
+    addRK(10);
+    for (let r = 9; r >= 1; r--) {
+      // InvShiftRows
+      const t1 = s.slice();
+      for (let row = 1; row < 4; row++) for (let c = 0; c < 4; c++) s[row+c*4] = t1[row+((c-row)&3)*4];
+      // InvSubBytes
+      for (let i = 0; i < 16; i++) s[i] = INV_SBOX[s[i]];
+      addRK(r);
+      // InvMixColumns
+      for (let c = 0; c < 4; c++) { const i = c*4, a0=s[i], a1=s[i+1], a2=s[i+2], a3=s[i+3];
+        s[i]   = mul(a0,14)^mul(a1,11)^mul(a2,13)^mul(a3,9);
+        s[i+1] = mul(a0,9)^mul(a1,14)^mul(a2,11)^mul(a3,13);
+        s[i+2] = mul(a0,13)^mul(a1,9)^mul(a2,14)^mul(a3,11);
+        s[i+3] = mul(a0,11)^mul(a1,13)^mul(a2,9)^mul(a3,14); }
+    }
+    // 最后一轮
+    const t2 = s.slice();
+    for (let row = 1; row < 4; row++) for (let c = 0; c < 4; c++) s[row+c*4] = t2[row+((c-row)&3)*4];
+    for (let i = 0; i < 16; i++) s[i] = INV_SBOX[s[i]];
+    addRK(0);
+    return s;
+  }
+
+  function ecbDecrypt(data, key) {
+    const w = expandKey(key);
+    const out = new Uint8Array(data.length);
+    for (let off = 0; off < data.length; off += 16) {
+      out.set(decryptBlock(Array.from(data.slice(off, off+16)), w), off);
+    }
+    return out;
+  }
+  return { ecbDecrypt };
+})();
+
+// ============ 工具函数 ============
+function hexToBytes(hex) { const b = new Uint8Array(hex.length/2); for (let i=0;i<b.length;i++) b[i]=parseInt(hex.substr(i*2,2),16); return b; }
+function xorBytes(arr, v) { for (let i=0;i<arr.length;i++) arr[i]^=v; return arr; }
+function unpad(data) {
+  const p = data.length ? data[data.length-1] : 0;
+  return p > 0 && p <= 16 && p <= data.length ? data.slice(0, data.length - p) : data.slice();
+}
+function bytesToHex(b, n) {
+  const k = Math.min(n === undefined ? b.length : n, b.length);
+  let s = '';
+  for (let i = 0; i < k; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+  return s;
+}
+function concatBytes(parts) {
+  let n = 0; for (const p of parts) n += p.length;
+  const out = new Uint8Array(n); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+function asciiBytes(s) { const b = new Uint8Array(s.length); for (let i=0;i<s.length;i++) b[i]=s.charCodeAt(i)&0xFF; return b; }
+
+function rc4Decrypt(key, data) {
+  const s = new Uint8Array(256);
+  for (let i=0;i<256;i++) s[i]=i;
+  let j = 0;
+  for (let i=0;i<256;i++) { j=(j+s[i]+key[i%key.length])&0xFF; [s[i],s[j]]=[s[j],s[i]]; }
+  const out = new Uint8Array(data.length);
+  let i=0; j=0;
+  for (let k=0;k<data.length;k++) {
+    i=(i+1)&0xFF; j=(j+s[i])&0xFF; [s[i],s[j]]=[s[j],s[i]];
+    out[k]=data[k]^s[(s[i]+s[j])&0xFF];
+  }
+  return out;
+}
+
+function bytesToUtf8(bytes) { return new TextDecoder('utf-8').decode(bytes); }
+
+const CORE_KEY = hexToBytes("687A4852416D736F356B496E62617857");
+const META_KEY = hexToBytes("2331346C6A6B5F215C5D2630553C2728");
+
+// base64 decode (支持标准字符)
+function b64ToBytes(b64) {
+  const bin = atob(b64); const out = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out;
+}
+
+// ============ 输出格式校验（v0.2 新增：解不出来就报错，别吐垃圾）============
+// 前 64 字节里认 MP3/FLAC 头；认不出返回 null
+function headKind(b) {
+  if (b.length < 4) return null;
+  if (b[0]===0x49 && b[1]===0x44 && b[2]===0x33) return 'mp3';   // ID3v2
+  if (b[0]===0x66 && b[1]===0x4C && b[2]===0x61 && b[3]===0x43) return 'flac'; // fLaC
+  const lim = Math.min(64, b.length - 1);
+  for (let i = 0; i < lim; i++) {
+    if (b[i]===0xFF && (b[i+1]&0xE0)===0xE0 && (b[i+1]&0x06)!==0) return 'mp3';  // MPEG 帧同步
+  }
+  return null;
+}
+
+const MP3_BR = [
+  [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0],        // MPEG1 Layer3
+  [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160,0]             // MPEG2/2.5 Layer3
+];
+const MP3_SR = [44100, 48000, 32000];
+
+// 逐帧串行校验：能连着走多少帧、走到哪里断开
+function mp3FrameChain(b) {
+  let p = 0;
+  if (b.length >= 10 && b[0]===0x49 && b[1]===0x44 && b[2]===0x33) {
+    const sz = ((b[6]&0x7f)<<21)|((b[7]&0x7f)<<14)|((b[8]&0x7f)<<7)|(b[9]&0x7f);
+    p = 10 + sz + ((b[5] & 0x10) ? 10 : 0);   // 有 footer 再多 10 字节
+  }
+  let frames = 0;
+  while (p + 4 <= b.length && frames < 500000) {
+    let skip = 0;
+    while (p + 4 <= b.length && skip < 16 &&
+           !(b[p]===0xFF && (b[p+1]&0xE0)===0xE0 && (b[p+1]&0x06)!==0)) { p++; skip++; }
+    if (p + 4 > b.length) break;
+    if (!(b[p]===0xFF && (b[p+1]&0xE0)===0xE0 && (b[p+1]&0x06)!==0)) break;
+    const ver = (b[p+1] >> 3) & 3;
+    const layer = (b[p+1] >> 1) & 3;
+    const brIdx = (b[p+2] >> 4) & 15;
+    const srIdx = (b[p+2] >> 2) & 3;
+    const pad = (b[p+2] >> 1) & 1;
+    if (ver === 1 || layer !== 1) break;            // 保留版本 / 非 Layer3
+    if (brIdx === 0 || brIdx === 15 || srIdx === 3) break;
+    const v1 = ver === 3;
+    const br = MP3_BR[v1 ? 0 : 1][brIdx];
+    const sr = MP3_SR[srIdx] / (v1 ? 1 : (ver === 2 ? 2 : 4));
+    if (!br || !sr) break;
+    const size = Math.floor((v1 ? 1152 : 576) / 8 * br * 1000 / sr) + pad;
+    if (size < 24) break;
+    p += size;
+    frames++;
+  }
+  return { frames, end: p, tail: b.length - p };
+}
+
+// 返回 {ok, ext, why, frames}
+function validateAudio(b) {
+  if (!b || !b.length) return { ok:false, why:'音频段是空的' };
+  const kind = headKind(b);
+  if (!kind) return { ok:false, why:'解出的数据开头是 ' + bytesToHex(b, 4) + '，不是 MP3（ID3/帧同步）也不是 FLAC' };
+  if (kind === 'flac') {
+    if (b.length < 4096) return { ok:false, why:'FLAC 数据过短' };
+    return { ok:true, ext:'flac' };
+  }
+  const fc = mp3FrameChain(b);
+  if (fc.frames < 20) return { ok:false, why:'MP3 帧链只连上 ' + fc.frames + ' 帧，音频已损坏' };
+  if (fc.tail > 8192) return { ok:false, why:'MP3 帧链在 ' + (b.length - fc.tail) + ' 字节处断裂（后面还有 ' + fc.tail + ' 字节无法解析）' };
+  return { ok:true, ext:'mp3', frames: fc.frames };
+}
+
+// ============ 兼容模式：还原「伪 NCM」的循环异或加密 ============
+// 某些第三方工具会把音频用「固定长度密钥流循环异或」封进 NCM 外壳。
+// 只要明文里有一段连续 0（ID3v2 的填充区几乎必然有），密文就会暴露密钥流本身，
+// 据此反推出密钥流并还原。标准 NCM 走不到这里。
+function longestRepeatRun(b, p) {
+  let best = 0, at = 0, run = 0, start = 0;
+  const n = b.length - p;
+  for (let i = 0; i < n; i++) {
+    if (b[i] === b[i + p]) {
+      if (run === 0) start = i;
+      run++;
+      if (run > best) { best = run; at = start; }
+    } else run = 0;
+  }
+  return { len: best, at };
+}
+
+function recoverPeriodicXor(enc) {
+  if (!enc || enc.length < 4096) return null;
+  let best = null;
+  for (const p of [256, 128, 512, 64]) {
+    const r = longestRepeatRun(enc, p);
+    if (!best || r.len > best.len) best = { p, len: r.len, at: r.at };
+  }
+  if (!best || best.len < 64) return null;          // 找不到零明文区，放弃
+  const cycle = enc.slice(best.at, best.at + best.p);
+  for (let ph = 0; ph < best.p; ph++) {
+    const head = new Uint8Array(64);
+    for (let j = 0; j < 64 && j < enc.length; j++) {
+      head[j] = enc[j] ^ cycle[(((j - ph) % best.p) + best.p) % best.p];
+    }
+    if (!headKind(head)) continue;                  // 相位不对直接跳过
+    const out = new Uint8Array(enc.length);
+    for (let i = 0; i < enc.length; i++) out[i] = enc[i] ^ cycle[(((i - ph) % best.p) + best.p) % best.p];
+    if (validateAudio(out).ok) return { audio: out, period: best.p, phase: ph };
+  }
+  return null;
+}
+
+// ============ ID3v2.3 封面写入（v0.2 新增：原来那个复选框是死的）============
+function synchsafe(n) {
+  return Uint8Array.of((n >>> 21) & 0x7f, (n >>> 14) & 0x7f, (n >>> 7) & 0x7f, n & 0x7f);
+}
+function id3v2Size(b) {
+  return ((b[6]&0x7f)<<21)|((b[7]&0x7f)<<14)|((b[8]&0x7f)<<7)|(b[9]&0x7f);
+}
+function stripId3v2(b) {
+  if (b.length >= 10 && b[0]===0x49 && b[1]===0x44 && b[2]===0x33) {
+    return b.slice(10 + id3v2Size(b));
+  }
+  return b;
+}
+function id3Frame(id, body) {
+  const h = new Uint8Array(10);
+  for (let i = 0; i < 4; i++) h[i] = id.charCodeAt(i);
+  h[4] = (body.length >>> 24) & 0xFF; h[5] = (body.length >>> 16) & 0xFF;
+  h[6] = (body.length >>> 8) & 0xFF;  h[7] = body.length & 0xFF;
+  return concatBytes([h, body]);
+}
+// v2.3 文本帧用 UTF-16LE + BOM，兼容性最好
+function id3TextFrame(id, text) {
+  const body = new Uint8Array(3 + text.length * 2);
+  body[0] = 0x01; body[1] = 0xFF; body[2] = 0xFE;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    body[3 + i * 2] = c & 0xFF; body[4 + i * 2] = (c >> 8) & 0xFF;
+  }
+  return id3Frame(id, body);
+}
+function id3ApicFrame(img) {
+  const mime = (img[0] === 0x89 && img[1] === 0x50) ? 'image/png' : 'image/jpeg';
+  // 编码(0=Latin-1) | MIME\0 | 图片类型 3=正面封面 | 描述\0 | 图片数据
+  const head = concatBytes([Uint8Array.of(0x00), asciiBytes(mime), Uint8Array.of(0x00, 0x03, 0x00)]);
+  return id3Frame('APIC', concatBytes([head, img]));
+}
+function buildId3v23(frames) {
+  const body = concatBytes(frames);
+  const h = concatBytes([Uint8Array.of(0x49, 0x44, 0x33, 0x03, 0x00, 0x00), synchsafe(body.length)]);
+  return concatBytes([h, body]);
+}
+function embedCoverMP3(audio, cover, meta, artistText) {
+  if (!cover || cover.length < 32) return null;
+  const frames = [];
+  if (meta && meta.musicName) frames.push(id3TextFrame('TIT2', String(meta.musicName)));
+  if (artistText) frames.push(id3TextFrame('TPE1', artistText));
+  if (meta && meta.album) frames.push(id3TextFrame('TALB', String(meta.album)));
+  frames.push(id3ApicFrame(cover));
+  return concatBytes([buildId3v23(frames), stripId3v2(audio)]);
+}
+
+// ============ 解析 NCM ============
+function parseNCM(buffer) {
+  const data = new Uint8Array(buffer);
+  const dv = new DataView(buffer);
+  const readLen = () => {
+    if (pos + 4 > data.length) throw new Error('文件不完整（读取长度字段越界）');
+    const v = dv.getUint32(pos, true); pos += 4; return v;
+  };
+  let pos = 0;
+  const magic = bytesToUtf8(data.slice(0, 8));
+  if (magic !== "CTENFDAM") throw new Error("不是有效的 NCM 文件（缺少 CTENFDAM 头）");
+  pos = 10;
+  if (data.length < 14) throw new Error('文件不完整');
+
+  // 密钥
+  const keyLen = readLen();
+  if (keyLen === 0 || keyLen % 16 !== 0 || pos + keyLen > data.length) {
+    throw new Error('密钥段长度异常（' + keyLen + ' 字节）');
+  }
+  let keyData = xorBytes(data.slice(pos, pos + keyLen).slice(), 0x64); pos += keyLen;
+  keyData = unpad(AES.ecbDecrypt(keyData, CORE_KEY));
+  if (keyData.length <= 17) throw new Error('密钥段解密后长度异常');
+  const rc4Key = keyData.slice(17);
+
+  // 元数据（坏掉不影响音频，只丢标签）
+  const metaLen = readLen();
+  let meta = {};
+  let metaOK = true;
+  if (metaLen > 0) {
+    if (pos + metaLen > data.length) throw new Error('元数据段越界');
+    let m = data.slice(pos, pos + metaLen); pos += metaLen;
+    try {
+      m = xorBytes(m.slice(), 0x63).slice(22);
+      m = unpad(AES.ecbDecrypt(b64ToBytes(bytesToUtf8(m)), META_KEY));
+      meta = JSON.parse(bytesToUtf8(m.slice(6)));
+    } catch (e) {
+      meta = {}; metaOK = false;        // 标签坏了照样出音频
+    }
+  }
+
+  // 封面
+  pos += 4 + 5;                          // CRC(4) + 保留区(5)
+  const coverLen = readLen();
+  if (pos + coverLen > data.length) throw new Error('封面段越界');
+  const cover = data.slice(pos, pos + coverLen); pos += coverLen;
+
+  // 音频（raw 是密文原文，标准 RC4 解不通时兼容模式要拿它来还原）
+  if (pos >= data.length) throw new Error('文件里没有音频数据');
+  const raw = data.slice(pos);
+  const audio = rc4Decrypt(rc4Key, raw);
+
+  return { audio, raw, meta, cover, metaOK };
+}
+
+// ============ 生成文件名 ============
+function artistText(meta) {
+  if (!meta || !meta.artist || !meta.artist.length) return '';
+  try { return meta.artist.map(a => a[0]).join(","); } catch (e) { return ''; }
+}
+
+function buildFilename(meta, fallback) {
+  const name = (meta && meta.musicName) ? String(meta.musicName) : fallback;
+  const artist = artistText(meta);
+  const safe = String(artist ? name + " - " + artist : name)
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/[\u0000-\u001f]/g, "")
+    .replace(/^[.\s]+|[.\s]+$/g, "")
+    .slice(0, 120)
+    .trim();
+  return safe || "output";
+}
+
+// ============ 单个文件转换（不含 DOM，便于离线测试）============
+// file 需要提供 .name 与 .arrayBuffer()
+// 返回 { audio, filename, ext, frames, mode, note }
+async function convertFile(file, embedCover) {
+  const buf = await file.arrayBuffer();
+  const parsed = parseNCM(buf);
+  let audio = parsed.audio;
+  let mode = '';
+
+  let v = validateAudio(audio);
+  if (!v.ok) {
+    // 标准 RC4 解不通 → 试兼容模式（伪 NCM 的循环异或；
+    // 异或结构的痕迹在密文里，不在 RC4 解出来的垃圾里，所以要用 raw）
+    const alt = recoverPeriodicXor(parsed.raw);
+    if (alt) {
+      audio = alt.audio;
+      v = validateAudio(audio);
+      if (v.ok) mode = '兼容模式：识别为 ' + alt.period + ' 字节循环异或（非标准 NCM）';
+    }
+  }
+  if (!v.ok) {
+    throw new Error('解密失败：' + v.why + '。这份文件多半不是标准 NCM —— 密钥不匹配、被二次加密，或下载时已损坏。');
+  }
+
+  let ext = v.ext;
+  let note = parsed.metaOK ? '' : '元数据段已损坏，标签信息为空（音频不受影响）';
+
+  if (embedCover) {
+    if (ext === 'mp3') {
+      const tagged = embedCoverMP3(audio, parsed.cover, parsed.meta, artistText(parsed.meta));
+      if (tagged) audio = tagged;
+      else note = (note ? note + '；' : '') + '文件里没有可用封面';
+    } else {
+      note = (note ? note + '；' : '') + 'FLAC 输出不嵌封面（本工具只写 MP3 的 ID3v2 APIC）';
+    }
+  }
+
+  return {
+    audio,
+    ext,
+    frames: v.frames || 0,
+    mode,
+    note,
+    filename: buildFilename(parsed.meta, String(file.name || '').replace(/\.ncm$/i, '')) + '.' + ext
+  };
+}
+
+// ============ UI 逻辑 ============
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('file');
+const list = document.getElementById('list');
+const embedBox = document.getElementById('embedCover');
+
+drop.addEventListener('click', () => fileInput.click());
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', () => { handleFiles(fileInput.files); fileInput.value=''; });
+
+// 生成的 blob URL 攒着会吃内存，超过 40 个就回收最早的
+const liveUrls = [];
+function keepUrl(url) {
+  liveUrls.push(url);
+  while (liveUrls.length > 40) {
+    const old = liveUrls.shift();
+    try { URL.revokeObjectURL(old); } catch (e) {}
+  }
+}
+
+function addItem(name) {
+  const div = document.createElement('div');
+  div.className = 'item';
+  const sp = document.createElement('span'); sp.className='name'; sp.textContent = name;
+  sp.title = name;
+  const bd = document.createElement('span'); bd.className='badge b-ing'; bd.textContent='转换中';
+  div.append(sp, bd);
+  list.appendChild(div);
+  return div;
+}
+
+function appendNote(item, text, cls) {
+  const d = document.createElement('div');
+  d.className = 'why' + (cls ? ' ' + cls : '');
+  d.textContent = text;
+  item.appendChild(d);
+}
+
+async function handleFiles(files) {
+  for (const f of files) {
+    if (!f.name.toLowerCase().endsWith('.ncm')) continue;
+    const item = addItem(f.name);
+    const badge = item.querySelector('.badge');
+    try {
+      const r = await convertFile(f, embedBox.checked);
+      const blob = new Blob([r.audio], { type: r.ext === 'flac' ? 'audio/flac' : 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      keepUrl(url);
+      badge.className = r.mode ? 'badge b-warn' : 'badge b-ok';
+      badge.textContent = r.mode ? '完成·兼容' : '完成';
+      if (r.mode) badge.title = r.mode;
+      const a = document.createElement('a');
+      a.className = 'dl'; a.href = url; a.download = r.filename;
+      a.textContent = '⬇ ' + r.ext.toUpperCase();
+      item.appendChild(a);
+      if (r.mode) appendNote(item, r.mode, 'info');
+      if (r.note) appendNote(item, r.note, 'info');
+    } catch (err) {
+      badge.className = 'badge b-err'; badge.textContent = '失败';
+      appendNote(item, (err && err.message) ? err.message : String(err));
+      console.error(err);
+    }
+  }
+}
+</script>
+</body>
+</html>

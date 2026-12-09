@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>another · 目录</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh; padding: 46px 18px 70px;
+    background: radial-gradient(circle at 50% -10%, #1c2b4a 0%, #0d1424 45%, #06080f 100%);
+    color: #dfe7f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 {
+    font-size: 30px; font-weight: 800; letter-spacing: 2px; text-align: center; margin-bottom: 10px;
+    background: linear-gradient(90deg, #5eead4, #7dd3fc, #a78bfa);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { text-align: center; color: #7f8b9c; font-size: 13px; margin-bottom: 38px; line-height: 1.8; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card {
+    display: block; padding: 18px 18px 16px; border-radius: 16px; text-decoration: none;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.10);
+    transition: transform .13s ease, border-color .13s ease, background .13s ease;
+  }
+  .card:hover, .card:active { transform: translateY(-3px); border-color: rgba(94,234,212,.55); background: rgba(94,234,212,.07); }
+  .row { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .name { font-size: 17px; font-weight: 800; color: #eaf2ff; }
+  .tag {
+    margin-left: auto; font-size: 10px; padding: 2px 8px; border-radius: 8px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #9fb0c4;
+  }
+  .desc { font-size: 12.5px; color: #93a1b3; line-height: 1.7; min-height: 38px; }
+  .go { font-size: 11.5px; color: #5eead4; margin-top: 10px; }
+  footer { text-align: center; color: #3f4857; font-size: 11.5px; margin-top: 44px; line-height: 1.9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>another</h1>
+  <div class="sub">杂物仓库 · 按类别分目录，每层都有 index.html</div>
+  <div class="grid" id="grid"></div>
+  <footer>托管于 GitHub Pages · mtyds-coder</footer>
+</div>
+
+<script>
+/* 加新分类时，在这里加一条即可 */
+var DIRS = [
+  {
+    name: 'tools',
+    desc: '小工具合集：文件转换、格式处理之类，纯前端、在浏览器里跑。',
+    url: './tools/',
+    tag: '工具',
+    color: '#34d399'
+  }
+];
+
+(function render() {
+  var grid = document.getElementById('grid');
+  if (!DIRS.length) { grid.innerHTML = '<div style="color:#5f6b7a;text-align:center">还没有内容</div>'; return; }
+  var html = '';
+  for (var i = 0; i < DIRS.length; i++) {
+    var p = DIRS[i];
+    html += '<a class="card" href="' + p.url + '">' +
+      '<div class="row">' +
+        '<span class="dot" style="background:' + p.color + '"></span>' +
+        '<span class="name">' + p.name + '</span>' +
+        (p.tag ? '<span class="tag">' + p.tag + '</span>' : '') +
+      '</div>' +
+      '<div class="desc">' + p.desc + '</div>' +
+      '<div class="go">进入 →</div>' +
+    '</a>';
+  }
+  grid.innerHTML = html;
+})();
+</script>
+</body>
+</html>
