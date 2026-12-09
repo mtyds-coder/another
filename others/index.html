@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>others · 其他</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh; padding: 46px 18px 70px;
+    background: radial-gradient(circle at 50% -10%, #1c2b4a 0%, #0d1424 45%, #06080f 100%);
+    color: #dfe7f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .crumb { text-align: center; font-size: 12px; color: #5f6b7a; margin-bottom: 14px; }
+  .crumb a { color: #5eead4; text-decoration: none; }
+  h1 {
+    font-size: 26px; font-weight: 800; letter-spacing: 2px; text-align: center; margin-bottom: 10px;
+    background: linear-gradient(90deg, #a78bfa, #7dd3fc);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { text-align: center; color: #7f8b9c; font-size: 13px; margin-bottom: 34px; line-height: 1.8; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 14px; }
+  .card {
+    display: block; padding: 18px 18px 16px; border-radius: 16px; text-decoration: none;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.10);
+    transition: transform .13s ease, border-color .13s ease, background .13s ease;
+  }
+  .card:hover, .card:active { transform: translateY(-3px); border-color: rgba(167,139,250,.55); background: rgba(167,139,250,.07); }
+  .row { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .name { font-size: 17px; font-weight: 800; color: #eaf2ff; }
+  .tag {
+    margin-left: auto; font-size: 10px; padding: 2px 8px; border-radius: 8px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #9fb0c4;
+  }
+  .desc { font-size: 12.5px; color: #93a1b3; line-height: 1.75; }
+  .go { font-size: 11.5px; color: #b9a8ff; margin-top: 10px; }
+  .empty {
+    text-align: center; padding: 54px 20px; border-radius: 16px;
+    border: 1px dashed rgba(255,255,255,.12); background: rgba(255,255,255,.025);
+    color: #6b7787; font-size: 13px; line-height: 2;
+  }
+  .empty b { color: #9fb0c4; font-weight: 700; }
+  footer { text-align: center; color: #3f4857; font-size: 11.5px; margin-top: 44px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../">another</a> / others</div>
+  <h1>其他</h1>
+  <div class="sub">不属于工具也不属于游戏的零碎东西：单个网页、小脚本、备忘、实验品</div>
+  <div class="grid" id="grid"></div>
+  <footer>托管于 GitHub Pages</footer>
+</div>
+
+<script>
+var ITEMS = [];
+
+(function render() {
+  var grid = document.getElementById('grid');
+  if (!ITEMS.length) {
+    grid.innerHTML = '<div class="empty">这一栏还空着<br>' +
+      '<b>有零碎东西就往这儿放</b><br>' +
+      '把文件丢进 <code>others/</code>，然后在 <code>ITEMS</code> 数组里加一行</div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < ITEMS.length; i++) {
+    var t = ITEMS[i];
+    html += '<a class="card" href="' + t.url + '">' +
+      '<div class="row">' +
+        '<span class="dot" style="background:' + (t.color || '#a78bfa') + '"></span>' +
+        '<span class="name">' + t.name + '</span>' +
+        (t.tag ? '<span class="tag">' + t.tag + '</span>' : '') +
+      '</div>' +
+      '<div class="desc">' + t.desc + '</div>' +
+      '<div class="go">打开 →</div>' +
+    '</a>';
+  }
+  grid.innerHTML = html;
+})();
+</script>
+</body>
+</html>
